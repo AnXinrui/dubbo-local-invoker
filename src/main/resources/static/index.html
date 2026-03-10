@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dubbo 本地泛化调用</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 960px; margin: 0 auto; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.1); padding: 24px; }
+        h1 { margin: 0 0 20px; font-size: 20px; color: #333; }
+        .form-row { margin-bottom: 16px; }
+        .form-row label { display: block; margin-bottom: 4px; font-weight: 500; color: #555; font-size: 13px; }
+        .form-row input, .form-row textarea { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; font-family: inherit; }
+        .form-row textarea { min-height: 100px; resize: vertical; }
+        .form-row .hint { font-size: 12px; color: #888; margin-top: 4px; }
+        .btn { padding: 10px 20px; background: #1890ff; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn:hover { background: #40a9ff; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        .result { margin-top: 20px; padding: 16px; background: #fafafa; border: 1px solid #eee; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow: auto; }
+        .result.error { background: #fff2f0; border-color: #ffccc7; }
+        .result.success { background: #f6ffed; border-color: #b7eb8f; }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Dubbo 本地泛化调用（ip:20880）</h1>
+        <div class="form-row">
+            <label>服务地址 host:port</label>
+            <input type="text" id="hostPort" placeholder="127.0.0.1:20880" value="127.0.0.1:20880">
+            <span class="hint">直连格式，如 127.0.0.1:20880</span>
+        </div>
+        <div class="form-row">
+            <label>接口全类名 interfaceClass</label>
+            <input type="text" id="interfaceClass" placeholder="com.xxx.XxxService">
+        </div>
+        <div class="form-row">
+            <label>方法名 method</label>
+            <input type="text" id="method" placeholder="getById">
+        </div>
+        <div class="grid2">
+            <div class="form-row">
+                <label>参数类型 parameterTypes（JSON 数组，一行一个或逗号分隔）</label>
+                <textarea id="parameterTypes" placeholder='["java.lang.Long"]'></textarea>
+                <span class="hint">例: ["java.lang.Long"] 或 ["java.lang.String","int"]</span>
+            </div>
+            <div class="form-row">
+                <label>参数值 args（JSON 数组）</label>
+                <textarea id="args" placeholder='[1]'></textarea>
+                <span class="hint">例: [1] 或 ["hello", 100]，对象用 JSON</span>
+            </div>
+        </div>
+        <div class="form-row">
+            <label>版本 version（可选）</label>
+            <input type="text" id="version" placeholder="1.0.0" value="1.0.0">
+        </div>
+        <div class="form-row">
+            <label>分组 group（可选）</label>
+            <input type="text" id="group" placeholder="dubbo" value="dubbo">
+        </div>
+        <div class="form-row">
+            <button type="button" class="btn" id="btnInvoke">调用</button>
+        </div>
+        <div class="form-row">
+            <label>返回结果</label>
+            <pre id="result" class="result">等待调用…</pre>
+        </div>
+    </div>
+    <script>
+        function byId(id) { return document.getElementById(id); }
+        function parseArray(val) {
+            if (!val || !String(val).trim()) return null;
+            val = String(val).trim();
+            if (val.startsWith('[')) return JSON.parse(val);
+            return val.split(',').map(function(s) { return s.trim().replace(/^["']|["']$/g, ''); });
+        }
+        byId('btnInvoke').onclick = function() {
+            var btn = this;
+            var resultEl = byId('result');
+            resultEl.textContent = '调用中…';
+            resultEl.className = 'result';
+            btn.disabled = true;
+            var payload = {
+                hostPort: byId('hostPort').value.trim(),
+                interfaceClass: byId('interfaceClass').value.trim(),
+                method: byId('method').value.trim(),
+                parameterTypes: parseArray(byId('parameterTypes').value),
+                args: parseArray(byId('args').value),
+                version: byId('version').value.trim() || undefined,
+                group: byId('group').value.trim() || undefined
+            };
+            if (!payload.hostPort) { resultEl.textContent = '请填写 host:port'; resultEl.className = 'result error'; btn.disabled = false; return; }
+            if (!payload.interfaceClass) { resultEl.textContent = '请填写接口全类名'; resultEl.className = 'result error'; btn.disabled = false; return; }
+            if (!payload.method) { resultEl.textContent = '请填写方法名'; resultEl.className = 'result error'; btn.disabled = false; return; }
+            fetch('/api/invoke', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(function(r) { return r.json(); }).then(function(res) {
+                if (res.success) {
+                    resultEl.textContent = JSON.stringify(res.data, null, 2);
+                    resultEl.className = 'result success';
+                } else {
+                    resultEl.textContent = res.error || '调用失败';
+                    resultEl.className = 'result error';
+                }
+            }).catch(function(e) {
+                resultEl.textContent = '请求异常: ' + e.message;
+                resultEl.className = 'result error';
+            }).finally(function() { btn.disabled = false; });
+        };
+    </script>
+</body>
+</html>
