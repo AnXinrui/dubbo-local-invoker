@@ -30,7 +30,7 @@ http://localhost:18080/
 | **服务地址** | 直连地址，如 `127.0.0.1:20880`（或本机 Dubbo 提供方端口） |
 | **接口全类名** | 如 `com.lucky.maintenance.dubbo.RepairRemoteService` |
 | **方法名** | 如 `getById` |
-| **参数类型** | JSON 数组，如 `["java.lang.Long"]`、`["java.lang.String","int"]` |
+| **参数类型** | JSON 数组，如 `["java.lang.Long"]`、`["java.lang.String","int"]`、`["com.xxx.xx.DTO"]` |
 | **参数值** | JSON 数组，如 `[1]`、`["hello", 100]`，对象用 JSON 表示 |
 | **版本 / 分组** | 可选，默认 version=1.0.0、group=dubbo |
 
